@@ -1,0 +1,436 @@
+{
+  "entities": {
+    "Course": {
+      "title": "Course",
+      "description": "Cours islamique sourcé et administrable.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Aqida", "Coran", "Fiqh", "Sira", "Éthique"] },
+        "level": { "type": "string", "enum": ["Débutant", "Intermédiaire", "Approfondi"] },
+        "duration": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "body": { "type": "string", "minLength": 20, "maxLength": 12000 },
+        "sourceRef": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "level", "duration", "summary", "body", "sourceRef", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Récit islamique authentique (Prophètes, Compagnons, Histoire).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Prophètes", "Compagnons", "Histoire"] },
+        "readTime": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "body": { "type": "string", "minLength": 20, "maxLength": 15000 },
+        "lesson": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "sourceRef": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "readTime", "summary", "body", "lesson", "sourceRef", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "Invocation": {
+      "title": "Invocation",
+      "description": "Invocation (Doua) authentique avec source vérifiée.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Matin", "Soir", "Prière", "Quotidien", "Voyage", "Protection", "Sommeil", "Réveil", "Repas", "Difficultés"] },
+        "arabic": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "transliteration": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "french": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "sourceRef": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "recommendedCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "arabic", "transliteration", "french", "sourceRef", "recommendedCount", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Question de quiz éducatif sourcée.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["Coran", "Piliers", "Prophètes", "Sira"] },
+        "difficulty": { "type": "string", "enum": ["Facile", "Moyen", "Avancé"] },
+        "question": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "sourceRef": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "difficulty", "question", "options", "correctIndex", "explanation", "sourceRef", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "Reciter": {
+      "title": "Reciter",
+      "description": "Fiche de récitateur ajoutée ou enrichie par l'administrateur sans dupliquer les sources vérifiées.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "country": { "type": "string", "maxLength": 80 },
+        "era": { "type": "string", "enum": ["ancien", "moderne", "non_precise"] },
+        "biography": { "type": "string", "maxLength": 3000 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "ayahReciterId": { "type": "string", "maxLength": 80 },
+        "sourceName": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "licenseNote": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "country", "era", "biography", "photoUrl", "ayahReciterId", "sourceName", "licenseNote", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "Recording": {
+      "title": "Recording",
+      "description": "Enregistrement audio (mushaf complet ou partiel) rattaché à un récitateur avec droits explicites.",
+      "type": "object",
+      "properties": {
+        "reciterId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "rewayaId": { "type": "integer" },
+        "style": { "type": "string", "enum": ["Murattal", "Mujawwad", "Muallim", "Non précisé"] },
+        "serverOrUrl": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "surahNumbers": { "type": "array" },
+        "sourceName": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "licenseNote": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reciterId", "title", "rewayaId", "style", "serverOrUrl", "surahNumbers", "sourceName", "licenseNote", "status", "authorUid", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Liste blanche administrateurs gérée hors client.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "createdAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Préférences utilisateur synchronisées (sans données sensibles inutiles).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "reciterId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "prayerMethod": { "type": "integer" },
+        "asrSchool": { "type": "integer" },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "arabicFontSize": { "type": "integer" },
+        "cityLabel": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "reciterId", "prayerMethod", "asrSchool", "theme", "arabicFontSize", "cityLabel", "updatedAt"]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "Favori utilisateur (verset, invocation, cours, histoire, récitateur ou sourate).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["ayah", "invocation", "course", "story", "reciter", "surah", "edition"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "arabic": { "type": "string", "maxLength": 2000 },
+        "excerpt": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kind", "targetId", "title", "subtitle", "arabic", "excerpt", "createdAt"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Résultat de quiz utilisateur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "score": { "type": "integer" },
+        "total": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "score", "total", "createdAt"]
+    },
+    "ListeningHistoryEntry": {
+      "title": "ListeningHistoryEntry",
+      "description": "Historique d'écoute audio privé synchronisé par utilisateur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["ayah", "surah"] },
+        "reciterId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "reciterName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mushafId": { "type": "string", "maxLength": 128 },
+        "riwayaLabel": { "type": "string", "maxLength": 120 },
+        "surahNumber": { "type": "integer" },
+        "surahName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ayahNumber": { "type": "integer" },
+        "positionSeconds": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "reciterId", "reciterName", "mushafId", "riwayaLabel", "surahNumber", "surahName", "ayahNumber", "positionSeconds", "durationSeconds", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Signet privé de lecture coranique synchronisé par utilisateur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "editionId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "editionTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "surahNumber": { "type": "integer" },
+        "surahName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ayahNumber": { "type": "integer" },
+        "pageNumber": { "type": "integer" },
+        "arabicSnippet": { "type": "string", "maxLength": 1000 },
+        "translationSnippet": { "type": "string", "maxLength": 1000 },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "editionId", "editionTitle", "surahNumber", "surahName", "ayahNumber", "pageNumber", "arabicSnippet", "translationSnippet", "note", "createdAt"]
+    },
+    "ReadingHistoryEntry": {
+      "title": "ReadingHistoryEntry",
+      "description": "Historique privé de lecture dans la Bibliothèque de Corans.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "editionId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "editionTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "calligraphy": { "type": "string", "enum": ["uthmani_medina", "uthmani", "indopak", "simple_imlaei", "tajweed_color"] },
+        "viewMode": { "type": "string", "enum": ["surah", "page"] },
+        "surahNumber": { "type": "integer" },
+        "surahName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ayahNumber": { "type": "integer" },
+        "pageNumber": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "editionId", "editionTitle", "calligraphy", "viewMode", "surahNumber", "surahName", "ayahNumber", "pageNumber", "updatedAt"]
+    },
+    "LibraryPreferences": {
+      "title": "LibraryPreferences",
+      "description": "Préférences d'affichage, édition favorite, calligraphie et progression dans la Bibliothèque de Corans.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "selectedEditionId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "calligraphy": { "type": "string", "enum": ["uthmani_medina", "uthmani", "indopak", "simple_imlaei", "tajweed_color"] },
+        "format": { "type": "string", "enum": ["small", "medium", "large", "fullscreen"] },
+        "viewMode": { "type": "string", "enum": ["surah", "page"] },
+        "arabicFont": { "type": "string", "enum": ["amiri", "scheherazade", "noto_naskh"] },
+        "arabicFontSize": { "type": "integer" },
+        "translationFontSize": { "type": "integer" },
+        "lineHeight": { "type": "number" },
+        "surface": { "type": "string", "enum": ["theme", "ivory", "parchment", "sepia", "emerald", "obsidian"] },
+        "textColorMode": { "type": "string", "enum": ["auto", "ink", "emerald", "ivory", "sepia"] },
+        "primaryTranslation": { "type": "string", "maxLength": 64 },
+        "secondaryTranslation": { "type": "string", "maxLength": 64 },
+        "sideBySide": { "type": "boolean" },
+        "showTransliteration": { "type": "boolean" },
+        "showWordByWord": { "type": "boolean" },
+        "tafsirId": { "type": "string", "maxLength": 64 },
+        "lastEditionId": { "type": "string", "maxLength": 80 },
+        "lastSurahNumber": { "type": "integer" },
+        "lastAyahNumber": { "type": "integer" },
+        "lastPageNumber": { "type": "integer" },
+        "pagesRead": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "selectedEditionId", "calligraphy", "format", "viewMode", "arabicFont", "arabicFontSize", "translationFontSize", "lineHeight", "surface", "textColorMode", "primaryTranslation", "secondaryTranslation", "sideBySide", "showTransliteration", "showWordByWord", "tafsirId", "lastEditionId", "lastSurahNumber", "lastAyahNumber", "lastPageNumber", "pagesRead", "updatedAt"]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Publication de version MOIBAKO CORAN gérée par l'administrateur pour les notifications de mise à jour, l'historique et les liens officiels.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-zA-Z0-9.]+)?$", "minLength": 5, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "releaseNotes": { "type": "string", "maxLength": 3000 },
+        "addedFeatures": { "type": "array" },
+        "improvements": { "type": "array" },
+        "fixes": { "type": "array" },
+        "removedFeatures": { "type": "array" },
+        "isMandatory": { "type": "boolean" },
+        "minSupportedVersion": { "type": "string", "maxLength": 32 },
+        "downloadUrl": { "type": "string", "maxLength": 500 },
+        "playStoreUrl": { "type": "string", "maxLength": 500 },
+        "sha256Checksum": { "type": "string", "maxLength": 64 },
+        "distributionMode": { "type": "string", "enum": ["web_pwa", "android_play", "android_apk", "hybrid"] },
+        "status": { "type": "string", "enum": ["published", "disabled"] },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "title", "releaseNotes", "addedFeatures", "improvements", "fixes", "removedFeatures", "isMandatory", "minSupportedVersion", "downloadUrl", "playStoreUrl", "sha256Checksum", "distributionMode", "status", "publishedAt", "authorUid", "createdAt", "updatedAt"]
+    },
+    "MemorizationProgress": {
+      "title": "MemorizationProgress",
+      "description": "Progression privée de mémorisation du Coran (sourate, plage de versets, statut, répétitions, échéance de révision).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "surahNumber": { "type": "integer" },
+        "surahName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "startAyah": { "type": "integer" },
+        "endAyah": { "type": "integer" },
+        "status": { "type": "string", "enum": ["not_started", "learning", "review", "learned"] },
+        "repetitions": { "type": "integer" },
+        "goalReps": { "type": "integer" },
+        "nextReviewDate": { "type": "string", "maxLength": 16 },
+        "note": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "surahNumber", "surahName", "startAyah", "endAyah", "status", "repetitions", "goalReps", "nextReviewDate", "note", "updatedAt"]
+    },
+    "TasbeehCounter": {
+      "title": "TasbeehCounter",
+      "description": "Compteur de Tasbeeh privé synchronisé par utilisateur (formule standard ou personnalisée).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "arabic": { "type": "string", "maxLength": 300 },
+        "transliteration": { "type": "string", "maxLength": 300 },
+        "meaning": { "type": "string", "maxLength": 400 },
+        "targetCount": { "type": "integer" },
+        "currentCount": { "type": "integer" },
+        "totalLifetime": { "type": "integer" },
+        "isCustom": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "arabic", "transliteration", "meaning", "targetCount", "currentCount", "totalLifetime", "isCustom", "updatedAt"]
+    },
+    "TasbeehSession": {
+      "title": "TasbeehSession",
+      "description": "Historique privé des sessions de Tasbeeh complétées par l'utilisateur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "counterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "count": { "type": "integer" },
+        "targetCount": { "type": "integer" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "counterId", "label", "count", "targetCount", "completedAt"]
+    },
+    "SecurityLog": {
+      "title": "SecurityLog",
+      "description": "Journal d'audit de sécurité en ajout seul (connexions, accès refusés, opérations administrateur, sauvegardes).",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": ["auth_signin", "auth_signout", "access_denied", "admin_create", "admin_delete", "admin_update", "backup_export", "security_alert"]
+        },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "severity", "userId", "actorEmail", "target", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Catalogue des cours islamiques sourcés."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Catalogue des histoires islamiques authentiques."
+    },
+    "/invocations/{invocationId}": {
+      "schema": { "$ref": "#/entities/Invocation" },
+      "description": "Catalogue des invocations (Douas) authentiques."
+    },
+    "/quiz_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Banque de questions de quiz sourcées."
+    },
+    "/reciters/{reciterId}": {
+      "schema": { "$ref": "#/entities/Reciter" },
+      "description": "Fiches de récitateurs ajoutées ou enrichies dynamiquement par l'administration."
+    },
+    "/recordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/Recording" },
+      "description": "Enregistrements audio (URLs vérifiées et droits d'utilisation) gérés par l'administration."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Liste blanche des administrateurs vérifiés."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Préférences synchronisées par utilisateur."
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "Favoris privés synchronisés par utilisateur."
+    },
+    "/users/{userId}/quiz_results/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResult" },
+      "description": "Historique privé des scores de quiz par utilisateur."
+    },
+    "/users/{userId}/listening_history/{entryId}": {
+      "schema": { "$ref": "#/entities/ListeningHistoryEntry" },
+      "description": "Historique privé d'écoute audio et dernière position par utilisateur."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Signets privés de lecture coranique par utilisateur."
+    },
+    "/users/{userId}/reading_history/{entryId}": {
+      "schema": { "$ref": "#/entities/ReadingHistoryEntry" },
+      "description": "Historique privé de lecture et reprise automatique par utilisateur."
+    },
+    "/users/{userId}/library_prefs/{prefId}": {
+      "schema": { "$ref": "#/entities/LibraryPreferences" },
+      "description": "Préférences privées et progression de la Bibliothèque de Corans par utilisateur."
+    },
+    "/users/{userId}/memorization_progress/{itemId}": {
+      "schema": { "$ref": "#/entities/MemorizationProgress" },
+      "description": "Progression privée de mémorisation du Coran par utilisateur."
+    },
+    "/users/{userId}/tasbeeh_counters/{counterId}": {
+      "schema": { "$ref": "#/entities/TasbeehCounter" },
+      "description": "Compteurs privés de Tasbeeh (standard et personnalisés) par utilisateur."
+    },
+    "/users/{userId}/tasbeeh_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TasbeehSession" },
+      "description": "Historique privé des sessions de Tasbeeh par utilisateur."
+    },
+    "/app_releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "Versions publiées ou désactivées de MOIBAKO CORAN (lecture publique des versions publiées, écriture admin vérifié)."
+    },
+    "/security_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityLog" },
+      "description": "Journal d'audit de sécurité immuable en ajout seul (lecture réservée aux administrateurs vérifiés)."
+    }
+  }
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#0B0D0C" />
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="#0F4C3A" stroke="#D4AF5F" stroke-width="6" />
+  <!-- Rub el Hizb geometric 8-point star -->
+  <g transform="translate(256, 256)" fill="none" stroke="#D4AF5F" stroke-width="10" stroke-linejoin="round">
+    <rect x="-102" y="-102" width="204" height="204" rx="10" />
+    <rect x="-102" y="-102" width="204" height="204" rx="10" transform="rotate(45)" />
+  </g>
+  <circle cx="256" cy="256" r="68" fill="#0B0D0C" stroke="#D4AF5F" stroke-width="5" />
+  <!-- Stylized crescent & dot -->
+  <path
+    d="M274 206c-27.6 0-50 22.4-50 50s22.4 50 50 50c9.8 0 19-2.8 26.7-7.7-6.3 2.5-13.2 3.8-20.5 3.8-30.9 0-56-25.1-56-56s25.1-56 56-56c7.3 0 14.2 1.4 20.5 3.8-7.7-4.9-16.9-7.9-26.7-7.9z"
+    fill="#FAF9F6"
+  />
+  <circle cx="288" cy="256" r="8" fill="#D4AF5F" />
+</svg>

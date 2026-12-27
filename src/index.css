@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #FAF9F6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F0EA;
+  --border-hairline: #E2DED3;
+  --text-primary: #111412;
+  --text-secondary: #4A524D;
+  --text-muted: #68706A;
+  --brand-emerald: #0F4C3A;
+  --brand-emerald-hover: #0B3A2C;
+  --brand-emerald-soft: rgba(15, 76, 58, 0.08);
+  --accent-gold: #A67F2E;
+  --accent-gold-soft: rgba(184, 146, 58, 0.14);
+}
+
+.dark {
+  --bg-canvas: #0B0D0C;
+  --bg-surface: #121614;
+  --bg-subtle: #181D1A;
+  --border-hairline: #252C28;
+  --text-primary: #F5F4F0;
+  --text-secondary: #BCC3BE;
+  --text-muted: #8E9791;
+  --brand-emerald: #1F7A5D;
+  --brand-emerald-hover: #26916F;
+  --brand-emerald-soft: rgba(31, 122, 93, 0.18);
+  --accent-gold: #D4AF5F;
+  --accent-gold-soft: rgba(212, 175, 95, 0.14);
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-arabic: "Amiri", "Traditional Arabic", serif;
+  --font-arabic-medina: "Scheherazade New", "Amiri", serif;
+  --font-arabic-naskh: "Noto Naskh Arabic", "Amiri", serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-arabic {
+    font-family: var(--font-arabic);
+    direction: rtl;
+    line-height: 2.15;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  }
+
+  .font-arabic-medina {
+    font-family: var(--font-arabic-medina);
+    direction: rtl;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  }
+
+  .font-arabic-naskh {
+    font-family: var(--font-arabic-naskh);
+    direction: rtl;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

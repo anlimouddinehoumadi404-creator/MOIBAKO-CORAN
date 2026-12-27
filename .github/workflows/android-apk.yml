@@ -1,0 +1,133 @@
+name: Build APK Android signé (MOIBAKO CORAN)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Version à publier (ex: v1.0.0) — laisser vide pour un artifact simple"
+        required: false
+        type: string
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-signed-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Configurer Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurer JDK 21 (requis par Capacitor / AGP récents)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurer Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Installer les dépendances et compiler l’application Web
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+          npm run build
+
+      - name: Préparer le projet Android Capacitor
+        run: |
+          if [ ! -d "android" ]; then
+            npm install --no-save @capacitor/core @capacitor/android @capacitor/cli
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Restaurer la clé de signature depuis les Secrets GitHub
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Secrets manquants. Ajoutez ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS et ANDROID_KEY_PASSWORD dans Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/moibako-release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Compiler et signer l’APK Release
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          ./android/gradlew -p android assembleRelease \
+            -Pandroid.injected.signing.store.file="${{ steps.keystore.outputs.keystore_path }}" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Vérifier la signature et calculer l’empreinte SHA-256
+        id: verify
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            APK_PATH="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          fi
+          if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "::error::Aucun APK release trouvé."
+            exit 1
+          fi
+          cp "$APK_PATH" moibako-coran-release.apk
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs moibako-coran-release.apk
+          fi
+
+          SHA256="$(sha256sum moibako-coran-release.apk | awk '{print $1}')"
+          echo "$SHA256  moibako-coran-release.apk" > moibako-coran-release.apk.sha256
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "Empreinte SHA-256 (à copier dans Admin -> Mises à jour) : $SHA256"
+
+      - name: Nettoyer la clé temporaire
+        if: always()
+        run: rm -f "$RUNNER_TEMP/moibako-release.jks"
+
+      - name: Sauvegarder l’APK signé en artifact téléchargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: moibako-coran-signed-apk
+          path: |
+            moibako-coran-release.apk
+            moibako-coran-release.apk.sha256
+
+      - name: Publier gratuitement sur GitHub Releases (HTTPS)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: MOIBAKO CORAN ${{ github.event.inputs.release_tag || github.ref_name }}
+          body: |
+            APK Android signé officiel de **MOIBAKO CORAN**.
+
+            Empreinte **SHA-256** :
+            `${{ steps.verify.outputs.sha256 }}`
+          files: |
+            moibako-coran-release.apk
+            moibako-coran-release.apk.sha256

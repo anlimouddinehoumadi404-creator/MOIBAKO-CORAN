@@ -1,0 +1,8 @@
+{
+  "name": "Remix Moibako Coran",
+  "description": "A complete, offline-capable Islamic application featuring Quran recitations, prayer guides, Qibla compass, and verified religious resources.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}
