@@ -1,4 +1,4 @@
-name: Build APK Android signé (MOIBAKO CORAN)
+name: "2. Build APK Android signé (MOIBAKO CORAN)"
 
 on:
   workflow_dispatch:
@@ -22,10 +22,10 @@ jobs:
       - name: Récupérer le code source
         uses: actions/checkout@v4
 
-      - name: Configurer Node.js 20
+      - name: Configurer Node.js 22 (requis par Vite 8)
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Configurer JDK 21 (requis par Capacitor / AGP récents)
         uses: actions/setup-java@v4
@@ -48,10 +48,39 @@ jobs:
       - name: Préparer le projet Android Capacitor
         run: |
           if [ ! -d "android" ]; then
-            npm install --no-save @capacitor/core @capacitor/android @capacitor/cli
+            npm install --no-save --no-audit --no-fund @capacitor/core @capacitor/android @capacitor/cli
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Configurer version Android et permissions GPS/Qibla
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          RAW_VER="${INPUT_TAG:-$REF_NAME}"
+          CLEAN_VER="${RAW_VER#v}"
+          if ! [[ "$CLEAN_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            CLEAN_VER="$(node -p "require('./package.json').version")"
+          fi
+          VERSION_CODE=$((100 + RUN_NUMBER))
+          echo "Configuration Android : versionName=$CLEAN_VER, versionCode=$VERSION_CODE"
+
+          GRADLE_FILE="android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ]; then
+            sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode $VERSION_CODE/" "$GRADLE_FILE"
+            sed -i -E "s/versionName[[:space:]]+\"[^\"]*\"/versionName \"$CLEAN_VER\"/" "$GRADLE_FILE"
+          fi
+
+          MANIFEST_FILE="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST_FILE" ]; then
+            for PERM in "android.permission.ACCESS_COARSE_LOCATION" "android.permission.ACCESS_FINE_LOCATION" "android.permission.RECORD_AUDIO"; do
+              if ! grep -q "$PERM" "$MANIFEST_FILE"; then
+                sed -i "s|</manifest>|    <uses-permission android:name=\"$PERM\" />\n</manifest>|" "$MANIFEST_FILE"
+              fi
+            done
+          fi
 
       - name: Restaurer la clé de signature depuis les Secrets GitHub
         id: keystore
@@ -61,8 +90,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Secrets manquants. Ajoutez ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS et ANDROID_KEY_PASSWORD dans Settings -> Secrets and variables -> Actions."
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets manquants. Lancez d'abord le workflow '1. Générer la clé Android (une seule fois)' ou ajoutez ANDROID_KEYSTORE_BASE64 et ANDROID_KEYSTORE_PASSWORD dans Settings -> Secrets and variables -> Actions."
             exit 1
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/moibako-release.jks"
@@ -72,9 +101,11 @@ jobs:
       - name: Compiler et signer l’APK Release
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS_RAW: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD_RAW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          KEY_ALIAS="${KEY_ALIAS_RAW:-moibako_key}"
+          KEY_PASSWORD="${KEY_PASSWORD_RAW:-$KEYSTORE_PASSWORD}"
           chmod +x android/gradlew
           ./android/gradlew -p android assembleRelease \
             -Pandroid.injected.signing.store.file="${{ steps.keystore.outputs.keystore_path }}" \
@@ -95,9 +126,14 @@ jobs:
           fi
           cp "$APK_PATH" moibako-coran-release.apk
 
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          APKSIGNER=""
+          if [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME/build-tools" ]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1 || true)"
+          fi
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --verbose --print-certs moibako-coran-release.apk
+          else
+            echo "::warning::apksigner introuvable ; vérifiez la signature manuellement avant distribution."
           fi
 
           SHA256="$(sha256sum moibako-coran-release.apk | awk '{print $1}')"

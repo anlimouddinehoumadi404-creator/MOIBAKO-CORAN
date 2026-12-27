@@ -1,0 +1,110 @@
+name: "1. Générer la clé Android (une seule fois)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_replace:
+        description: "Laisser vide (sécurité anti-écrasement). Écrire REMPLACER uniquement pour remplacer une clé existante."
+        required: false
+        type: string
+
+# Aucun droit d'écriture sur le code source : seule la clé secrète est transmise via GH_SETUP_TOKEN
+permissions:
+  contents: read
+
+jobs:
+  generate-android-keystore:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Vérifier les prérequis secrets et protéger une clé existante
+        env:
+          EXISTING_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GH_SETUP_TOKEN: ${{ secrets.GH_SETUP_TOKEN }}
+          CONFIRM_REPLACE: ${{ github.event.inputs.confirm_replace }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secret manquant : ANDROID_KEYSTORE_PASSWORD. Ajoutez-le dans Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ "${#KEYSTORE_PASSWORD}" -lt 8 ]; then
+            echo "::error::Le mot de passe ANDROID_KEYSTORE_PASSWORD doit contenir au moins 8 caractères."
+            exit 1
+          fi
+          if [ -z "$GH_SETUP_TOKEN" ]; then
+            echo "::error::Secret manquant : GH_SETUP_TOKEN (token temporaire GitHub avec la permission Secrets: Read and write)."
+            exit 1
+          fi
+          if [ -n "$EXISTING_KEYSTORE_B64" ] && [ "$CONFIRM_REPLACE" != "REMPLACER" ]; then
+            echo "::error::Une clé ANDROID_KEYSTORE_BASE64 existe déjà ! Exécution annulée pour ne pas bloquer les mises à jour futures de votre application."
+            exit 1
+          fi
+
+      - name: Configurer JDK 21 (fournit keytool)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Générer la clé RSA 2048 et enregistrer les secrets directement (sans affichage)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD_SECRET: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GH_SETUP_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          ALIAS="${KEY_ALIAS_SECRET:-moibako_key}"
+          export KEY_PASS="${KEY_PASSWORD_SECRET:-$KEYSTORE_PASSWORD}"
+          KEYSTORE_PATH="$RUNNER_TEMP/moibako-release.jks"
+          B64_PATH="$RUNNER_TEMP/moibako-release.b64"
+          ENC_PATH="$RUNNER_TEMP/moibako-release.jks.enc"
+          CERT_INFO="$RUNNER_TEMP/signing-cert-sha256.txt"
+
+          keytool -genkeypair -noprompt \
+            -keystore "$KEYSTORE_PATH" \
+            -alias "$ALIAS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass:env KEYSTORE_PASSWORD \
+            -keypass:env KEY_PASS \
+            -dname "CN=MOIBAKO CORAN, OU=Mobile, O=MOIBAKO, L=Paris, C=FR"
+
+          # Encodage Base64 en une ligne, jamais affiché dans les journaux
+          base64 -w 0 "$KEYSTORE_PATH" > "$B64_PATH"
+
+          # Enregistrement direct dans les GitHub Actions Secrets via stdin (invisible dans les logs)
+          gh secret set ANDROID_KEYSTORE_BASE64 --repo "$REPO" < "$B64_PATH"
+          printf '%s' "$ALIAS" | gh secret set ANDROID_KEY_ALIAS --repo "$REPO"
+          printf '%s' "$KEY_PASS" | gh secret set ANDROID_KEY_PASSWORD --repo "$REPO"
+
+          # Sauvegarde chiffrée AES-256-CBC (protégée par ANDROID_KEYSTORE_PASSWORD)
+          openssl enc -aes-256-cbc -pbkdf2 -salt -iter 200000 \
+            -in "$KEYSTORE_PATH" \
+            -out "$ENC_PATH" \
+            -pass env:KEYSTORE_PASSWORD
+
+          # Empreinte publique du certificat uniquement (aucune clé privée)
+          keytool -list -v -keystore "$KEYSTORE_PATH" -alias "$ALIAS" -storepass:env KEYSTORE_PASSWORD \
+            | grep -E "Alias name:|Owner:|Valid from:|SHA256:|SHA1:" > "$CERT_INFO" || true
+
+          echo "Clé générée et enregistrée dans les secrets GitHub Actions."
+          echo "IMPORTANT : supprimez maintenant le secret temporaire GH_SETUP_TOKEN et révoquez le token dans vos paramètres GitHub."
+
+      - name: Sauvegarder une copie chiffrée de secours (1 jour)
+        uses: actions/upload-artifact@v4
+        with:
+          name: moibako-keystore-backup-chiffre
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/moibako-release.jks.enc
+            ${{ runner.temp }}/signing-cert-sha256.txt
+
+      - name: Nettoyer les fichiers sensibles temporaires
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/moibako-release.jks" "$RUNNER_TEMP/moibako-release.b64" "$RUNNER_TEMP/moibako-release.jks.enc"

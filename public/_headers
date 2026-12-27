@@ -1,7 +1,7 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(self), microphone=(), camera=(), payment=()
+  Permissions-Policy: geolocation=(self), microphone=(self), camera=(), payment=()
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   X-DNS-Prefetch-Control: off
   Strict-Transport-Security: max-age=31536000; includeSubDomains

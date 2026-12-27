@@ -3,16 +3,20 @@ import {
   ArrowLeft,
   ArrowDownWideNarrow,
   Bookmark,
+  BookOpenCheck,
   Check,
   Download,
   Headphones,
+  Languages,
   Library,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Pause,
   Play,
   RefreshCw,
   Search,
+  Share2,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -33,6 +37,7 @@ export const QuranPage: React.FC = () => {
     clearAutoOpenSurah,
     prefs,
     updatePrefs,
+    favorites,
     isFavorited,
     toggleFavorite,
     cachedSurahNumbers,
@@ -63,8 +68,23 @@ export const QuranPage: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [savingOffline, setSavingOffline] = useState(false);
   const [pendingScrollAyah, setPendingScrollAyah] = useState<number | null>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [showBookmarksPanel, setShowBookmarksPanel] = useState(false);
   const readerContainerRef = useRef<HTMLDivElement | null>(null);
-  const autoScroll = useAutoScroll({ containerRef: readerContainerRef });
+  const activeSurahRef = useRef<CachedSurah | null>(null);
+  activeSurahRef.current = activeSurah;
+  const openSurahRef = useRef<(num: number, forceRefresh?: boolean, targetAyah?: number) => Promise<void>>(
+    async () => {},
+  );
+  const autoScroll = useAutoScroll({
+    containerRef: readerContainerRef,
+    onReachEnd: () => {
+      const current = activeSurahRef.current;
+      if (current && current.number < 114) {
+        void openSurahRef.current(current.number + 1);
+      }
+    },
+  });
 
   const loadList = async () => {
     setListLoading(true);
@@ -103,6 +123,7 @@ export const QuranPage: React.FC = () => {
       setDetailLoading(false);
     }
   };
+  openSurahRef.current = openSurah;
 
   useEffect(() => {
     if (!pendingScrollAyah || !activeSurah || detailLoading) return;
@@ -113,11 +134,65 @@ export const QuranPage: React.FC = () => {
     }
   }, [activeSurah, detailLoading, pendingScrollAyah]);
 
+  // Synchronize scroll position smoothly with active audio recitation when enabled
+  useEffect(() => {
+    if (!readerOpen || !activeSurah || !currentTrack || !autoScroll.syncWithAudio) return;
+    if (currentTrack.surahNumber !== activeSurah.number) return;
+    const el = document.getElementById(
+      `quran-ayah-${currentTrack.surahNumber}-${currentTrack.numberInSurah}`,
+    );
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      markLastRead(
+        currentTrack.surahNumber,
+        activeSurah.englishName,
+        currentTrack.numberInSurah,
+      );
+    }
+  }, [readerOpen, activeSurah, currentTrack, autoScroll.syncWithAudio, markLastRead]);
+
   const handleOpenJuz = (juzNum: number) => {
     const info = JUZ_STARTS[juzNum - 1];
     if (!info) return;
     setSelectedJuz(juzNum);
     void openSurah(info.surahNumber, false, info.ayahNumber);
+  };
+
+  const handleJumpToPage = (pageNum: number) => {
+    const safePage = Math.max(1, Math.min(604, Math.round(pageNum) || 1));
+    navigate('library', {
+      libraryRequest: {
+        pageNumber: safePage,
+        openReader: true,
+      },
+    });
+  };
+
+  const shareText = async (title: string, text: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title, text });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast('Copié dans le presse-papiers pour partage.');
+        return;
+      }
+      showToast('Partage non pris en charge sur ce navigateur.');
+    } catch {
+      // User cancelled share sheet
+    }
+  };
+
+  const ayahBookmarks = useMemo(
+    () => favorites.filter((f) => f.kind === 'ayah'),
+    [favorites],
+  );
+
+  const isTranslationVisible = displayMode !== 'arabic_only';
+  const toggleTranslationVisibility = () => {
+    setDisplayMode((prev) => (prev === 'arabic_only' ? 'stacked' : 'arabic_only'));
   };
 
   const handleToggleFullscreen = () => {
@@ -195,14 +270,29 @@ export const QuranPage: React.FC = () => {
           </button>
 
           {activeSurah && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 relative">
               <button
                 type="button"
-                onClick={() => playAyahQueue(activeSurah.ayahs, 0)}
+                onClick={() => {
+                  if (currentTrack?.surahNumber === activeSurah.number) {
+                    togglePlayPause();
+                  } else {
+                    playAyahQueue(activeSurah.ayahs, 0);
+                  }
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--brand-emerald)] text-white text-sm font-medium hover:bg-[var(--brand-emerald-hover)] cursor-pointer whitespace-nowrap"
               >
-                <Play className="w-4 h-4" />
-                <span>Écouter</span>
+                {currentTrack?.surahNumber === activeSurah.number && audio.isPlaying ? (
+                  <>
+                    <Pause className="w-4 h-4" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4" />
+                    <span>{currentTrack?.surahNumber === activeSurah.number ? 'Reprendre' : 'Écouter'}</span>
+                  </>
+                )}
               </button>
               <button
                 type="button"
@@ -219,51 +309,209 @@ export const QuranPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  navigate('library', {
-                    libraryRequest: {
-                      editionId: 'tajweed_color',
-                      surahNumber: activeSurah.number,
-                      openReader: true,
-                    },
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-2 border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-medium text-[var(--text-primary)] hover:border-[var(--brand-emerald)] cursor-pointer whitespace-nowrap"
-                title="Ouvrir cette sourate avec les couleurs de Tajwid"
+                onClick={toggleTranslationVisibility}
+                aria-pressed={isTranslationVisible}
+                title={isTranslationVisible ? 'Masquer la traduction française' : 'Afficher la traduction française'}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 border text-sm font-medium cursor-pointer whitespace-nowrap ${
+                  isTranslationVisible
+                    ? 'border-[var(--brand-emerald)] bg-[var(--brand-emerald-soft)] text-[var(--brand-emerald)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
               >
-                <Sparkles className="w-4 h-4 text-[var(--brand-emerald)]" />
-                <span className="hidden sm:inline">Tajwid</span>
+                <Languages className="w-4 h-4" />
+                <span className="hidden md:inline">FR</span>
               </button>
               <button
                 type="button"
-                onClick={() => void handleDownloadOffline()}
-                disabled={savingOffline}
-                className="inline-flex items-center gap-2 px-3 py-2 border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  setMoreMenuOpen((v) => !v);
+                  setShowBookmarksPanel(false);
+                }}
+                aria-expanded={moreMenuOpen}
+                aria-label="Menu Plus"
+                data-testid="reader-more-menu-btn"
+                className={`inline-flex items-center gap-1.5 px-3 py-2 border text-sm font-medium cursor-pointer whitespace-nowrap ${
+                  moreMenuOpen
+                    ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--text-primary)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--brand-emerald)]'
+                }`}
               >
-                {isCurrentSurahCached ? (
-                  <>
-                    <Check className="w-4 h-4 text-[var(--brand-emerald)]" />
-                    <span className="hidden sm:inline">Hors ligne</span>
-                    <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)] ml-0.5" />
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4 text-[var(--accent-gold)]" />
-                    <span className="hidden sm:inline">Sauvegarder</span>
-                  </>
-                )}
+                <MoreHorizontal className="w-4 h-4" />
+                <span>Plus</span>
               </button>
-              <button
-                type="button"
-                onClick={handleToggleFullscreen}
-                aria-label={isFullscreen ? 'Quitter le plein écran' : 'Activer le plein écran'}
-                className="w-9 h-9 flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--brand-emerald)] cursor-pointer"
-              >
-                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              </button>
+
+              {moreMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Options supplémentaires du lecteur"
+                  className="absolute right-0 top-full mt-2 w-64 border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-xl z-40 divide-y divide-[var(--border-hairline)]"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      if (autoScroll.isOpen) autoScroll.close();
+                      else autoScroll.open();
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <ArrowDownWideNarrow className="w-4 h-4 text-[var(--accent-gold)]" />
+                    <span>{autoScroll.isOpen ? 'Fermer défilement auto' : 'Défilement automatique'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      toggleTranslationVisibility();
+                      setMoreMenuOpen(false);
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <Languages className="w-4 h-4 text-[var(--brand-emerald)]" />
+                    <span>{isTranslationVisible ? 'Masquer la traduction FR' : 'Afficher la traduction FR'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowBookmarksPanel((v) => !v);
+                      setMoreMenuOpen(false);
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <Bookmark className="w-4 h-4 text-[var(--accent-gold)]" />
+                    <span>Mes signets ({ayahBookmarks.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      const text = `${activeSurah.englishName} (${activeSurah.name}) — Sourate ${activeSurah.number}, ${activeSurah.numberOfAyahs} versets · MOIBAKO CORAN`;
+                      void shareText(activeSurah.englishName, text);
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4 text-[var(--brand-emerald)]" />
+                    <span>Partager la sourate</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      navigate('memorization');
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <BookOpenCheck className="w-4 h-4 text-[var(--brand-emerald)]" />
+                    <span>Module de mémorisation</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      navigate('library', {
+                        libraryRequest: {
+                          editionId: 'tajweed_color',
+                          surahNumber: activeSurah.number,
+                          openReader: true,
+                        },
+                      });
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-[var(--brand-emerald)]" />
+                    <span>Ouvrir avec couleurs Tajwid</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={savingOffline}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      void handleDownloadOffline();
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    {isCurrentSurahCached ? (
+                      <>
+                        <Trash2 className="w-4 h-4 text-[var(--text-muted)]" />
+                        <span>Retirer du hors ligne</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4 text-[var(--accent-gold)]" />
+                        <span>Enregistrer hors ligne</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      handleToggleFullscreen();
+                    }}
+                    className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-2.5 hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                    <span>{isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {showBookmarksPanel && (
+          <section className="p-4 border border-[var(--accent-gold)]/50 bg-[var(--bg-surface)] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                <Bookmark className="w-4 h-4 text-[var(--accent-gold)]" />
+                <span>Signets enregistrés ({ayahBookmarks.length})</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowBookmarksPanel(false)}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                Fermer
+              </button>
+            </div>
+            {ayahBookmarks.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                Touchez l’icône signet sur un verset pour le retrouver rapidement ici.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
+                {ayahBookmarks.map((bm) => {
+                  const [sStr, aStr] = bm.targetId.split(':');
+                  const sNum = Number(sStr);
+                  const aNum = Number(aStr);
+                  return (
+                    <button
+                      key={bm.id}
+                      type="button"
+                      onClick={() => {
+                        setShowBookmarksPanel(false);
+                        if (Number.isInteger(sNum) && sNum >= 1 && sNum <= 114) {
+                          void openSurah(sNum, false, Number.isInteger(aNum) ? aNum : 1);
+                        }
+                      }}
+                      className="p-2.5 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-left hover:border-[var(--brand-emerald)] cursor-pointer"
+                    >
+                      <p className="text-xs font-semibold text-[var(--brand-emerald)]">{bm.title}</p>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">{bm.excerpt}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Reading & Audio Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4">
@@ -467,6 +715,17 @@ export const QuranPage: React.FC = () => {
                             className={`w-4 h-4 ${fav ? 'fill-[var(--accent-gold)] text-[var(--accent-gold)]' : ''}`}
                           />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const shareBody = `${ayah.arabic}\n\n« ${ayah.french} »\n— ${ayah.surahFrenchName} (${targetId}) · MOIBAKO CORAN`;
+                            void shareText(`${ayah.surahFrenchName} (${targetId})`, shareBody);
+                          }}
+                          aria-label={`Partager le verset ${targetId}`}
+                          className="w-9 h-9 flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--brand-emerald)] cursor-pointer"
+                        >
+                          <Share2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
 
@@ -531,7 +790,11 @@ export const QuranPage: React.FC = () => {
             </p>
           </article>
         ) : null}
-        <AutoScrollBar controller={autoScroll} />
+        <AutoScrollBar
+          controller={autoScroll}
+          onJumpToJuz={handleOpenJuz}
+          onJumpToPage={handleJumpToPage}
+        />
       </div>
     );
   }
